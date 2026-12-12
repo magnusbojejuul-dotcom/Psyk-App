@@ -119,7 +119,7 @@ export const ALKOHOL_DATA = {
     medications: [
         {
             category: 'Tilbagefaldsforebyggende Præparater (NKR 2018 s. 9–15 · NKR 2019 s. 10–11)',
-            sourceRef: { pdfId: 'nkr_alk2018', page: 10, label: 'NKR 2018 · s. 9–15' },
+            sourceRef: { pdfId: 'nkr_alk2018', page: 10, label: 'NKR 2018 · s. 9–15', highlight: ['4.3 - Struktureret samtale', 'acamprosat'] },
             supplementarySource: 'Doser fra pro.medicin.dk',
             drugs: [
                 {

@@ -125,7 +125,7 @@ export const ADHD_DATA = {
     medications: [
         {
             category: 'Første- og Andenlinjepræparater (RADS s. 3, 6 & Pixi s. 2)',
-            sourceRef: { pdfId: 'rads_adhd', page: 3, label: 'RADS 2016 · s. 3–6 & Pixi s. 2' },
+            sourceRef: { pdfId: 'rads_adhd', page: 3, label: 'RADS 2016 · s. 3–6 & Pixi s. 2', highlight: ['Dosisøgning', 'Methylphenidat'] },
             supplementarySource: 'Produktresuméer via pro.medicin.dk',
             drugs: [
                 {

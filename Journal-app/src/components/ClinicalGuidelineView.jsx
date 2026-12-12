@@ -5,26 +5,26 @@ import {
 } from './Icons';
 import { renderWithDrugLinks } from '../utils/linkifyDrugs';
 import { GUIDELINES_RICH_DATA } from '../data/guidelinesRichData';
-import { SourceTrustHeader, SourcePill, EvidenceBadge } from './SourceCitation';
+import { SourceTrustHeader, SourcePill, EvidenceBadge, isSourceRefActive } from './SourceCitation';
 
 function getDrugLineStyle(line = '') {
     const l = line.toLowerCase();
     if (l.includes('mod') || l.includes('frarådes') || l.includes('ikke rekommanderet') || l.includes('kontraindiceret')) {
-        return 'bg-rose-50 text-rose-900 border-rose-200';
+        return 'bg-rose-50 text-rose-950 border-rose-300';
     }
     if (l.includes('1.') || (l.includes('rekommanderet') && !l.includes('særlige') && !l.includes('ikke'))) {
-        return 'bg-emerald-50 text-emerald-900 border-emerald-200';
+        return 'bg-emerald-50 text-emerald-950 border-emerald-300';
     }
     if (l.includes('2.') || l.includes('overvej')) {
-        return 'bg-sky-50 text-sky-900 border-sky-200';
+        return 'bg-sky-50 text-sky-950 border-sky-300';
     }
     if (l.includes('supplerende')) {
-        return 'bg-indigo-50 text-indigo-900 border-dashed border-indigo-300';
+        return 'bg-slate-50 text-slate-700 border-dashed border-slate-400';
     }
-    return 'bg-amber-50 text-amber-950 border-amber-200';
+    return 'bg-amber-50 text-amber-950 border-amber-300';
 }
 
-export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }) {
+export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource, activeSource }) {
     const [activeTab, setActiveTab] = useState('algoritme');
     const [activeStepFilter, setActiveStepFilter] = useState('all');
     const [expandedSteps, setExpandedSteps] = useState({});
@@ -33,17 +33,36 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
 
     if (!data) {
         return (
-            <div className="p-8 text-center text-slate-500">
+            <div className="p-8 text-center text-slate-600 text-sm">
                 <p>Vejledningsdata ikke fundet for {guidelineKey}.</p>
             </div>
         );
     }
 
-    const toggleStep = (index) => {
+    const toggleStep = (e, index) => {
+        e.stopPropagation();
         setExpandedSteps(prev => ({
             ...prev,
             [index]: !prev[index]
         }));
+    };
+
+    const handleRowSync = (e, sourceRef, highlightContext = null) => {
+        if (!sourceRef || !onOpenSource) return;
+        if (e?.target?.closest('a, button')) return;
+        const matched = sourceRef.pdfId
+            ? data.pdfs?.find((p) => p.id === sourceRef.pdfId) || data.pdfs?.[0]
+            : data.pdfs?.[0];
+        onOpenSource({
+            pdfId: sourceRef.pdfId || matched?.id,
+            url: sourceRef.url || matched?.url,
+            title: sourceRef.title || matched?.title,
+            page: sourceRef.page || 1,
+            sectionLabel: sourceRef.label || `Side ${sourceRef.page || 1}`,
+            sourceRef,
+            highlightContext,
+            pdfs: data.pdfs || []
+        });
     };
 
     const displayedSteps = activeStepFilter === 'all'
@@ -51,8 +70,8 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
         : data.algorithm.filter((_, idx) => idx === parseInt(activeStepFilter, 10));
 
     return (
-        <div className="max-w-5xl mx-auto animate-in fade-in duration-300 pb-20">
-            {/* Official Source & Provenance Header */}
+        <div className="max-w-4xl mx-auto pb-16 space-y-5">
+            {/* Compact Official Source & Provenance Header */}
             <SourceTrustHeader
                 title={data.title}
                 subtitle={data.subtitle}
@@ -63,39 +82,49 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
                 pdfs={data.pdfs}
                 externalLinks={data.externalLinks}
                 onOpenSource={onOpenSource}
+                activeSource={activeSource}
             />
 
-            {/* 3 Clinical Takeaways with direct citations */}
+            {/* Stram 3-punkts Klinisk Nøgle-oversigt (klikbar -> PDF-synk) */}
             {data.takeaways && data.takeaways.length >= 3 && (
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+                <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-200 overflow-hidden">
+                    <div className="px-4 py-2 bg-slate-50 border-b border-slate-200 flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                        <span>Klinisk nøgleoversigt</span>
+                        <span className="hidden lg:inline font-medium normal-case text-slate-500">
+                            Klik på et punkt for at slå op i original-PDF til højre →
+                        </span>
+                    </div>
                     {data.takeaways.map((tk, idx) => {
-                        const palette =
-                            idx === 0
-                                ? { box: 'bg-emerald-50/70 border-emerald-200', title: 'text-emerald-900', Icon: CheckCircle, iconColor: 'text-emerald-700' }
-                                : idx === 1
-                                ? { box: 'bg-sky-50/70 border-sky-200', title: 'text-sky-900', Icon: Pill, iconColor: 'text-sky-700' }
-                                : { box: 'bg-rose-50/70 border-rose-200', title: 'text-rose-900', Icon: ShieldAlert, iconColor: 'text-rose-700' };
-                        const IconComp = palette.Icon;
+                        const borderAccent =
+                            idx === 0 ? 'border-l-emerald-700' : idx === 1 ? 'border-l-slate-700' : 'border-l-rose-700';
+                        const isActive = isSourceRefActive(tk.sourceRef, activeSource, data.pdfs);
 
                         return (
-                            <div key={idx} className={`p-4 rounded-2xl border shadow-2xs flex flex-col justify-between gap-3 ${palette.box}`}>
-                                <div>
-                                    <div className={`flex items-center gap-2 font-black text-xs uppercase tracking-wider mb-1.5 ${palette.title}`}>
-                                        <IconComp className={`w-4 h-4 shrink-0 ${palette.iconColor}`} />
-                                        <span>{tk.title}</span>
+                            <div
+                                key={idx}
+                                onClick={(e) => tk.sourceRef && handleRowSync(e, tk.sourceRef, { title: tk.title, text: tk.text })}
+                                className={`p-3.5 sm:px-4 border-l-4 ${borderAccent} transition-colors flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
+                                    tk.sourceRef ? 'cursor-pointer hover:bg-slate-50' : ''
+                                } ${isActive ? 'bg-slate-100/90' : 'bg-white'}`}
+                            >
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex flex-wrap items-center gap-2 mb-0.5">
+                                        <span className="text-xs font-bold text-slate-950">{tk.title}</span>
+                                        <EvidenceBadge evidence={tk.evidence} />
                                     </div>
-                                    <p className="text-xs text-[#3A4A40] leading-relaxed">
+                                    <p className="text-xs text-slate-700 leading-relaxed">
                                         {renderWithDrugLinks(tk.text, onNavigate)}
                                     </p>
                                 </div>
-                                {(tk.evidence || tk.sourceRef || tk.supplementarySource) && (
-                                    <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-black/5">
-                                        <EvidenceBadge evidence={tk.evidence} />
+                                {(tk.sourceRef || tk.supplementarySource) && (
+                                    <div className="shrink-0">
                                         <SourcePill
                                             sourceRef={tk.sourceRef}
                                             supplementarySource={tk.supplementarySource}
                                             pdfs={data.pdfs}
                                             onOpenSource={onOpenSource}
+                                            activeSource={activeSource}
+                                            highlightContext={{ title: tk.title, text: tk.text }}
                                         />
                                     </div>
                                 )}
@@ -106,15 +135,15 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
             )}
 
             {/* Main Navigation Tabs */}
-            <div className="bg-white rounded-2xl overflow-hidden shadow-sm border border-[#E8E4D9] mb-8">
-                <div className="flex border-b border-[#E8E4D9] bg-[#FAF9F6] overflow-x-auto no-scrollbar">
+            <div className="bg-white rounded-lg overflow-hidden border border-slate-200">
+                <div className="flex border-b border-slate-200 bg-slate-50 overflow-x-auto no-scrollbar">
                     <button
                         type="button"
                         onClick={() => setActiveTab('algoritme')}
-                        className={`flex items-center gap-2 px-5 sm:px-6 py-4 text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                        className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                             activeTab === 'algoritme'
-                                ? 'text-[#2C3F34] border-b-2 border-[#3A4A40] bg-white'
-                                : 'text-[#6D7C72] hover:bg-white/60'
+                                ? 'text-slate-950 border-b-2 border-slate-900 bg-white'
+                                : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                         }`}
                     >
                         <Activity className="w-4 h-4" /> 1. Behandlingsalgoritme
@@ -123,10 +152,10 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
                         <button
                             type="button"
                             onClick={() => setActiveTab('medicin')}
-                            className={`flex items-center gap-2 px-5 sm:px-6 py-4 text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                            className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                                 activeTab === 'medicin'
-                                    ? 'text-[#2C3F34] border-b-2 border-[#3A4A40] bg-white'
-                                    : 'text-[#6D7C72] hover:bg-white/60'
+                                    ? 'text-slate-950 border-b-2 border-slate-900 bg-white'
+                                    : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                             }`}
                         >
                             <Pill className="w-4 h-4" /> 2. Præparatvalg &amp; Doseringer
@@ -136,23 +165,23 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
                         <button
                             type="button"
                             onClick={() => setActiveTab('monitorering')}
-                            className={`flex items-center gap-2 px-5 sm:px-6 py-4 text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                            className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                                 activeTab === 'monitorering'
-                                    ? 'text-[#2C3F34] border-b-2 border-[#3A4A40] bg-white'
-                                    : 'text-[#6D7C72] hover:bg-white/60'
+                                    ? 'text-slate-950 border-b-2 border-slate-900 bg-white'
+                                    : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                             }`}
                         >
-                            <AlertTriangle className="w-4 h-4" /> 3. Paraklinik &amp; Monitorering
+                            <AlertTriangle className="w-4 h-4" /> 3. Monitorering
                         </button>
                     )}
                     {data.specialGroups && data.specialGroups.length > 0 && (
                         <button
                             type="button"
                             onClick={() => setActiveTab('saerlige')}
-                            className={`flex items-center gap-2 px-5 sm:px-6 py-4 text-xs sm:text-sm font-bold transition-all whitespace-nowrap cursor-pointer ${
+                            className={`flex items-center gap-2 px-4 sm:px-5 py-3 text-xs sm:text-sm font-bold transition-colors whitespace-nowrap cursor-pointer ${
                                 activeTab === 'saerlige'
-                                    ? 'text-[#2C3F34] border-b-2 border-[#3A4A40] bg-white'
-                                    : 'text-[#6D7C72] hover:bg-white/60'
+                                    ? 'text-slate-950 border-b-2 border-slate-900 bg-white'
+                                    : 'text-slate-600 hover:bg-white/70 hover:text-slate-900'
                             }`}
                         >
                             <Users className="w-4 h-4" /> 4. Særlige Forholdsregler
@@ -162,31 +191,31 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
 
                 {/* Tab 1: Behandlingsalgoritme */}
                 {activeTab === 'algoritme' && (
-                    <div className="p-5 sm:p-7 bg-[#FAF9F6]/60 space-y-6 animate-in fade-in duration-200">
-                        <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                            <span className="text-xs font-bold uppercase tracking-wider text-[#6D7C72] mr-1 shrink-0">
+                    <div className="p-4 sm:p-5 bg-slate-50/40 space-y-4">
+                        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1 shrink-0">
                                 Trin:
                             </span>
                             <button
                                 type="button"
                                 onClick={() => setActiveStepFilter('all')}
-                                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 border cursor-pointer ${
+                                className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors shrink-0 border cursor-pointer ${
                                     activeStepFilter === 'all'
-                                        ? 'bg-[#3A4A40] text-white border-[#3A4A40] shadow-2xs'
-                                        : 'bg-white text-[#506658] border-[#E2E8DF] hover:bg-slate-50'
+                                        ? 'bg-slate-900 text-white border-slate-900'
+                                        : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                                 }`}
                             >
-                                Alle trin ({data.algorithm.length})
+                                Alle ({data.algorithm.length})
                             </button>
                             {data.algorithm.map((step, idx) => (
                                 <button
                                     key={idx}
                                     type="button"
                                     onClick={() => setActiveStepFilter(idx.toString())}
-                                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 border cursor-pointer ${
+                                    className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors shrink-0 border cursor-pointer ${
                                         activeStepFilter === idx.toString()
-                                            ? 'bg-[#5D7262] text-white border-[#5D7262] shadow-2xs'
-                                            : 'bg-white text-[#506658] border-[#E2E8DF] hover:bg-slate-50'
+                                            ? 'bg-slate-900 text-white border-slate-900'
+                                            : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-100'
                                     }`}
                                 >
                                     Trin {step.stepNumber || idx + 1}
@@ -194,127 +223,132 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
                             ))}
                         </div>
 
-                        <div className="space-y-5">
+                        <div className="space-y-3.5">
                             {displayedSteps.map((step, idx) => {
                                 const realIndex = activeStepFilter === 'all' ? idx : parseInt(activeStepFilter, 10);
                                 const isExpanded = !!expandedSteps[realIndex];
+                                const isActive = isSourceRefActive(step.sourceRef, activeSource, data.pdfs);
 
                                 return (
                                     <div
                                         key={realIndex}
-                                        className="bg-white rounded-2xl border border-[#E8E4D9] shadow-2xs overflow-hidden"
+                                        onClick={(e) => step.sourceRef && handleRowSync(e, step.sourceRef, { title: step.title, text: `${step.badge || ''} ${step.summary || ''}` })}
+                                        className={`bg-white rounded-lg border transition-all p-4 sm:p-5 space-y-3 ${
+                                            step.sourceRef ? 'cursor-pointer' : ''
+                                        } ${
+                                            isActive
+                                                ? 'border-slate-900 ring-1 ring-slate-900/20 bg-slate-50/50'
+                                                : 'border-slate-200 hover:border-slate-300'
+                                        }`}
                                     >
-                                        <div className="p-5 sm:p-6">
-                                            {/* Header row with Evidence + Direct PDF Citation */}
-                                            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-3 mb-3">
-                                                <div className="flex items-start gap-3">
-                                                    <div className="w-10 h-10 rounded-xl bg-[#F2F6F3] border border-[#C8D6CB] flex items-center justify-center text-[#2C3F34] font-black text-sm shrink-0">
-                                                        {step.stepNumber || realIndex + 1}
+                                        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                                            <div className="flex items-start gap-3">
+                                                <span className={`font-mono text-xs font-bold px-2 py-1 rounded shrink-0 ${
+                                                    isActive ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-900 border border-slate-300'
+                                                }`}>
+                                                    {step.stepNumber || realIndex + 1}
+                                                </span>
+                                                <div>
+                                                    <div className="flex flex-wrap items-center gap-1.5">
+                                                        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600">
+                                                            {step.badge}
+                                                        </span>
+                                                        <EvidenceBadge evidence={step.evidence} />
                                                     </div>
-                                                    <div>
-                                                        <div className="flex flex-wrap items-center gap-1.5">
-                                                            <span className="text-[11px] font-bold uppercase tracking-wider text-[#5C6B61] bg-[#F2F6F3] px-2.5 py-0.5 rounded-md border border-[#E2E8DF]">
-                                                                {step.badge}
-                                                            </span>
-                                                            <EvidenceBadge evidence={step.evidence} />
-                                                        </div>
-                                                        <h3 className="font-bold text-base sm:text-lg text-[#3A4A40] mt-1.5">
-                                                            {renderWithDrugLinks(step.title, onNavigate)}
-                                                        </h3>
-                                                    </div>
-                                                </div>
-
-                                                <div className="shrink-0">
-                                                    <SourcePill
-                                                        sourceRef={step.sourceRef}
-                                                        supplementarySource={step.supplementarySource}
-                                                        pdfs={data.pdfs}
-                                                        onOpenSource={onOpenSource}
-                                                    />
+                                                    <h3 className="font-bold text-sm sm:text-base text-slate-950 mt-1">
+                                                        {renderWithDrugLinks(step.title, onNavigate)}
+                                                    </h3>
                                                 </div>
                                             </div>
 
-                                            <p className="text-sm text-[#4A5A50] font-medium leading-relaxed mb-4">
-                                                {renderWithDrugLinks(step.summary, onNavigate)}
-                                            </p>
-
-                                            {step.keyPoints && step.keyPoints.length > 0 && (
-                                                <div className="bg-[#FAF9F6] p-4 rounded-xl border border-[#E8E4D9] mb-4">
-                                                    <h4 className="text-[11px] font-black uppercase tracking-wider text-[#6D7C72] mb-2">
-                                                        Kliniske hovedpunkter
-                                                    </h4>
-                                                    <ul className="space-y-2">
-                                                        {step.keyPoints.map((point, pIdx) => (
-                                                            <li key={pIdx} className="flex items-start gap-2 text-xs sm:text-sm text-[#3A4A40] leading-relaxed">
-                                                                <span className="text-[#5D7262] font-bold shrink-0 mt-0.5">•</span>
-                                                                <span>{renderWithDrugLinks(point, onNavigate)}</span>
-                                                            </li>
-                                                        ))}
-                                                    </ul>
-                                                </div>
-                                            )}
-
-                                            {step.action && (
-                                                <div className="p-3.5 bg-emerald-50/70 rounded-xl border border-emerald-200 text-xs sm:text-sm text-emerald-950 font-medium mb-3 flex items-start gap-2">
-                                                    <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
-                                                    <div>
-                                                        <span className="font-bold text-emerald-900">Anbefalet handling: </span>
-                                                        <span>{renderWithDrugLinks(step.action, onNavigate)}</span>
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {step.warning && (
-                                                <div className="p-3.5 bg-rose-50/80 rounded-xl border border-rose-200 text-xs sm:text-sm text-rose-950 font-medium mb-3 flex items-start gap-2">
-                                                    <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                                                    <div>
-                                                        <span className="font-bold text-rose-900">Sikkerhedsadvarsel: </span>
-                                                        <span>{renderWithDrugLinks(step.warning, onNavigate)}</span>
-                                                    </div>
-                                                </div>
-                                            )}
-
-                                            {step.internalNav && onNavigate && (
-                                                <div className="mb-3">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => onNavigate(step.internalNav.target)}
-                                                        className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#C8D6CB] hover:bg-[#F2F6F3] text-[#2C3F34] text-xs font-bold transition-colors cursor-pointer"
-                                                    >
-                                                        <span>{step.internalNav.label}</span>
-                                                        <ChevronRight className="w-3.5 h-3.5" />
-                                                    </button>
-                                                </div>
-                                            )}
-
-                                            {step.details && (
-                                                <div className="pt-2">
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => toggleStep(realIndex)}
-                                                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#5D7262] hover:text-[#2C3F34] transition-colors cursor-pointer"
-                                                    >
-                                                        {isExpanded ? (
-                                                            <>
-                                                                <ChevronUp className="w-3.5 h-3.5" />
-                                                                Skjul uddybende baggrund
-                                                            </>
-                                                        ) : (
-                                                            <>
-                                                                <ChevronDown className="w-3.5 h-3.5" />
-                                                                Vis uddybende baggrund &amp; evidens
-                                                            </>
-                                                        )}
-                                                    </button>
-
-                                                    {isExpanded && (
-                                                        <div className="mt-3 p-4 bg-[#F2F6F3]/60 rounded-xl border border-[#E2E8DF] text-xs sm:text-sm text-[#3A4A40] leading-relaxed whitespace-pre-line animate-in fade-in duration-150">
-                                                            {renderWithDrugLinks(step.details, onNavigate)}
-                                                        </div>
-                                                    )}
-                                                </div>
-                                            )}
+                                            <div className="shrink-0">
+                                                <SourcePill
+                                                    sourceRef={step.sourceRef}
+                                                    supplementarySource={step.supplementarySource}
+                                                    pdfs={data.pdfs}
+                                                    onOpenSource={onOpenSource}
+                                                    activeSource={activeSource}
+                                                    highlightContext={{ title: step.title, text: `${step.badge || ''} ${step.summary || ''}` }}
+                                                />
+                                            </div>
                                         </div>
+
+                                        <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                                            {renderWithDrugLinks(step.summary, onNavigate)}
+                                        </p>
+
+                                        {step.keyPoints && step.keyPoints.length > 0 && (
+                                            <ul className="bg-slate-50 border border-slate-200 rounded-md p-3.5 space-y-1.5">
+                                                {step.keyPoints.map((point, pIdx) => (
+                                                    <li key={pIdx} className="flex items-start gap-2 text-xs text-slate-800 leading-relaxed">
+                                                        <span className="text-slate-500 font-bold shrink-0 mt-0.5">•</span>
+                                                        <span>{renderWithDrugLinks(point, onNavigate)}</span>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+
+                                        {step.action && (
+                                            <div className="border-l-4 border-emerald-700 bg-emerald-50/50 px-3.5 py-2 text-xs text-emerald-950 leading-relaxed flex items-start gap-2">
+                                                <CheckCircle className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
+                                                <div>
+                                                    <strong className="font-bold">Handling: </strong>
+                                                    <span>{renderWithDrugLinks(step.action, onNavigate)}</span>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {step.warning && (
+                                            <div className="border-l-4 border-rose-700 bg-rose-50/50 px-3.5 py-2 text-xs text-rose-950 leading-relaxed flex items-start gap-2">
+                                                <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+                                                <div>
+                                                    <strong className="font-bold">Advarsel: </strong>
+                                                    <span>{renderWithDrugLinks(step.warning, onNavigate)}</span>
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {step.internalNav && onNavigate && (
+                                            <div>
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => {
+                                                        e.stopPropagation();
+                                                        onNavigate(step.internalNav.target);
+                                                    }}
+                                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer"
+                                                >
+                                                    <span>{step.internalNav.label}</span>
+                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                </button>
+                                            </div>
+                                        )}
+
+                                        {step.details && (
+                                            <div className="pt-1">
+                                                <button
+                                                    type="button"
+                                                    onClick={(e) => toggleStep(e, realIndex)}
+                                                    className="inline-flex items-center gap-1 text-xs font-bold text-slate-600 hover:text-slate-950 transition-colors cursor-pointer"
+                                                >
+                                                    {isExpanded ? (
+                                                        <>
+                                                            <ChevronUp className="w-3.5 h-3.5" /> Skjul uddybning
+                                                        </>
+                                                    ) : (
+                                                        <>
+                                                            <ChevronDown className="w-3.5 h-3.5" /> Vis uddybende evidens &amp; baggrund
+                                                        </>
+                                                    )}
+                                                </button>
+
+                                                {isExpanded && (
+                                                    <div className="mt-2 p-3 bg-slate-50 rounded border border-slate-200 text-xs text-slate-700 leading-relaxed whitespace-pre-line">
+                                                        {renderWithDrugLinks(step.details, onNavigate)}
+                                                    </div>
+                                                )}
+                                            </div>
+                                        )}
                                     </div>
                                 );
                             })}
@@ -322,23 +356,22 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
                     </div>
                 )}
 
-                {/* Tab 2: Præparatvalg & Doseringer */}
+                {/* Tab 2: Præparatvalg & Doseringer — Stram Klinisk Sammenligningstabel */}
                 {activeTab === 'medicin' && data.medications && (
-                    <div className="p-5 sm:p-7 bg-[#FAF9F6]/60 space-y-8 animate-in fade-in duration-200">
-                        <div>
-                            <h3 className="text-xl font-bold text-[#3A4A40] mb-1">
+                    <div className="p-4 sm:p-5 bg-white space-y-6">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2">
+                            <h3 className="text-base font-bold text-slate-950">
                                 Præparatoversigt &amp; Doseringer
                             </h3>
-                            <p className="text-xs sm:text-sm text-[#5C6B61]">
-                                Klik på et præparatnavn for at slå op i Psykofarmaka-kataloget, eller klik på sidereferencen for at kontrollere rekommandation og dosis direkte i originalkilden.
-                            </p>
+                            <span className="text-xs text-slate-500">
+                                Klik på en række for at slå op i PDF · Klik på præparatnavn for Psykofarmaka-opslag
+                            </span>
                         </div>
 
                         {data.medications.map((cat, cIdx) => (
-                            <div key={cIdx} className="space-y-4">
-                                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8E4D9] pb-2">
-                                    <h4 className="text-sm font-black uppercase tracking-wider text-[#5C6B61] flex items-center gap-2">
-                                        <Pill className="w-4 h-4 text-[#5D7262]" />
+                            <div key={cIdx} className="space-y-2.5">
+                                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-slate-300">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-slate-800">
                                         {cat.category}
                                     </h4>
                                     {(cat.sourceRef || cat.supplementarySource) && (
@@ -347,72 +380,78 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
                                             supplementarySource={cat.supplementarySource}
                                             pdfs={data.pdfs}
                                             onOpenSource={onOpenSource}
+                                            activeSource={activeSource}
+                                            highlightContext={{ title: cat.category, text: cat.categoryNote || '' }}
                                         />
                                     )}
                                 </div>
 
                                 {cat.categoryNote && (
-                                    <div className="p-3 rounded-xl bg-indigo-50/60 border border-dashed border-indigo-300 text-xs text-indigo-950 flex items-start gap-2">
-                                        <Info className="w-4 h-4 text-indigo-700 shrink-0 mt-0.5" />
+                                    <div className="p-2.5 rounded border border-dashed border-slate-400 bg-slate-50 text-xs text-slate-700 flex items-start gap-2">
+                                        <Info className="w-4 h-4 text-slate-600 shrink-0 mt-0.5" />
                                         <span>{cat.categoryNote}</span>
                                     </div>
                                 )}
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    {cat.drugs.map((drug, dIdx) => (
-                                        <div
-                                            key={dIdx}
-                                            className="bg-white p-5 rounded-2xl border border-[#E8E4D9] shadow-2xs flex flex-col justify-between gap-3"
-                                        >
-                                            <div>
-                                                <div className="flex items-start justify-between gap-2 mb-1.5">
-                                                    <h5 className="font-bold text-base text-[#3A4A40]">
-                                                        {renderWithDrugLinks(drug.name, onNavigate)}
-                                                    </h5>
-                                                    <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-md uppercase border shrink-0 ${getDrugLineStyle(drug.line)}`}>
-                                                        {drug.line}
-                                                    </span>
-                                                </div>
-                                                <div className="text-xs text-[#6D7C72] font-medium mb-3">
-                                                    Klasse: {drug.class}
-                                                </div>
-
-                                                <div className="grid grid-cols-3 gap-2 p-3 bg-[#FAF9F6] rounded-xl border border-[#E8E4D9]/80 text-xs mb-3">
-                                                    <div>
-                                                        <span className="block text-[10px] uppercase font-bold text-[#6D7C72]">Start:</span>
-                                                        <span className="font-medium text-[#3A4A40]">{drug.startDose}</span>
+                                <div className="border border-slate-200 rounded-md overflow-hidden divide-y divide-slate-200">
+                                    {cat.drugs.map((drug, dIdx) => {
+                                        const rowActive = isSourceRefActive(drug.sourceRef, activeSource, data.pdfs);
+                                        return (
+                                            <div
+                                                key={dIdx}
+                                                onClick={(e) => drug.sourceRef && handleRowSync(e, drug.sourceRef, { name: drug.name, text: drug.notes || drug.targetDose || '' })}
+                                                className={`p-3.5 sm:p-4 transition-colors space-y-2 ${
+                                                    drug.sourceRef ? 'cursor-pointer' : ''
+                                                } ${rowActive ? 'bg-slate-100/90 border-l-4 border-l-slate-900' : 'bg-white hover:bg-slate-50'}`}
+                                            >
+                                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                                    <div className="min-w-0">
+                                                        <div className="flex flex-wrap items-center gap-2">
+                                                            <span className="font-bold text-sm text-slate-950">
+                                                                {renderWithDrugLinks(drug.name, onNavigate)}
+                                                            </span>
+                                                            <span className={`inline-block text-[11px] font-semibold px-2 py-0.5 rounded border ${getDrugLineStyle(drug.line)}`}>
+                                                                {drug.line}
+                                                            </span>
+                                                            {drug.evidence && <EvidenceBadge evidence={drug.evidence} />}
+                                                        </div>
+                                                        <div className="text-[11px] text-slate-500 mt-0.5">
+                                                            {drug.class}
+                                                        </div>
                                                     </div>
-                                                    <div>
-                                                        <span className="block text-[10px] uppercase font-bold text-[#6D7C72]">Mål:</span>
-                                                        <span className="font-medium text-[#3A4A40]">{drug.targetDose}</span>
-                                                    </div>
-                                                    <div>
-                                                        <span className="block text-[10px] uppercase font-bold text-[#6D7C72]">Maks:</span>
-                                                        <span className="font-medium text-[#3A4A40]">{drug.maxDose}</span>
-                                                    </div>
-                                                </div>
-
-                                                {drug.notes && (
-                                                    <p className="text-xs text-[#4A5A50] leading-relaxed">
-                                                        <span className="font-bold text-[#3A4A40]">Bemærkning: </span>
-                                                        {renderWithDrugLinks(drug.notes, onNavigate)}
-                                                    </p>
-                                                )}
-                                            </div>
-
-                                            {(drug.evidence || drug.sourceRef || drug.supplementarySource) && (
-                                                <div className="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-[#E8E4D9]/60">
-                                                    <EvidenceBadge evidence={drug.evidence} />
                                                     <SourcePill
                                                         sourceRef={drug.sourceRef}
                                                         supplementarySource={drug.supplementarySource}
                                                         pdfs={data.pdfs}
                                                         onOpenSource={onOpenSource}
+                                                        activeSource={activeSource}
+                                                        highlightContext={{ name: drug.name, text: drug.notes || drug.targetDose || '' }}
                                                     />
                                                 </div>
-                                            )}
-                                        </div>
-                                    ))}
+
+                                                <div className="grid grid-cols-3 gap-2 px-3 py-2 bg-slate-50 border border-slate-200 rounded text-xs tabular-nums">
+                                                    <div>
+                                                        <span className="text-[10px] font-bold uppercase text-slate-500 block">Start</span>
+                                                        <span className="font-medium text-slate-900">{drug.startDose}</span>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-[10px] font-bold uppercase text-slate-500 block">Mål</span>
+                                                        <strong className="text-slate-950">{drug.targetDose}</strong>
+                                                    </div>
+                                                    <div>
+                                                        <span className="text-[10px] font-bold uppercase text-slate-500 block">Maks</span>
+                                                        <span className="font-medium text-slate-900">{drug.maxDose}</span>
+                                                    </div>
+                                                </div>
+
+                                                {drug.notes && (
+                                                    <p className="text-xs text-slate-700 leading-relaxed">
+                                                        {renderWithDrugLinks(drug.notes, onNavigate)}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
                                 </div>
                             </div>
                         ))}
@@ -421,75 +460,92 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
 
                 {/* Tab 3: Paraklinik & Monitorering */}
                 {activeTab === 'monitorering' && data.monitoring && (
-                    <div className="p-5 sm:p-7 bg-[#FAF9F6]/60 space-y-8 animate-in fade-in duration-200">
+                    <div className="p-4 sm:p-5 bg-slate-50/40 space-y-5">
                         <div>
-                            <h3 className="text-xl font-bold text-[#3A4A40] mb-1">
+                            <h3 className="text-base font-bold text-slate-950">
                                 {data.monitoring.title}
                             </h3>
-                            <p className="text-xs sm:text-sm text-[#5C6B61]">
-                                Obligatoriske blodprøver, kardiologisk overvågning og kliniske scoringsskalaer med kildehenvisning.
+                            <p className="text-xs text-slate-600 mt-0.5">
+                                Klik på et kontrolpunkt for at verificere grænser og intervaller i originaldokumentet.
                             </p>
                         </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {data.monitoring.items.map((item, mIdx) => (
-                                <div key={mIdx} className="bg-white p-5 rounded-2xl border border-[#E8E4D9] shadow-2xs flex flex-col justify-between gap-3">
-                                    <div>
-                                        <h4 className="font-bold text-sm text-[#3A4A40] flex items-center gap-2 mb-2">
-                                            <CheckCircle className="w-4 h-4 text-[#5D7262] shrink-0" />
-                                            {item.title}
-                                        </h4>
-                                        <div className="inline-block text-[11px] font-bold text-[#2C3F34] bg-[#F2F6F3] px-2.5 py-0.5 rounded-md border border-[#C8D6CB] mb-2">
-                                            Frekvens: {item.frequency}
+                        <div className="bg-white border border-slate-200 rounded-lg divide-y divide-slate-200">
+                            {data.monitoring.items.map((item, mIdx) => {
+                                const isActive = isSourceRefActive(item.sourceRef, activeSource, data.pdfs);
+                                return (
+                                    <div
+                                        key={mIdx}
+                                        onClick={(e) => item.sourceRef && handleRowSync(e, item.sourceRef, { title: item.title, text: item.description })}
+                                        className={`p-4 flex flex-col sm:flex-row sm:items-start justify-between gap-3 transition-colors ${
+                                            item.sourceRef ? 'cursor-pointer hover:bg-slate-50' : ''
+                                        } ${isActive ? 'bg-slate-100' : ''}`}
+                                    >
+                                        <div className="space-y-1 flex-1 min-w-0">
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                <h4 className="font-bold text-xs sm:text-sm text-slate-950">{item.title}</h4>
+                                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 border border-slate-300 text-slate-800">
+                                                    {item.frequency}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs text-slate-700 leading-relaxed">
+                                                {renderWithDrugLinks(item.description, onNavigate)}
+                                            </p>
                                         </div>
-                                        <p className="text-xs text-[#4A5A50] leading-relaxed">
-                                            {renderWithDrugLinks(item.description, onNavigate)}
-                                        </p>
-                                    </div>
-                                    {(item.sourceRef || item.supplementarySource) && (
-                                        <div className="pt-2 border-t border-[#E8E4D9]/60">
+                                        <div className="shrink-0">
                                             <SourcePill
                                                 sourceRef={item.sourceRef}
                                                 supplementarySource={item.supplementarySource}
                                                 pdfs={data.pdfs}
                                                 onOpenSource={onOpenSource}
+                                                activeSource={activeSource}
+                                                highlightContext={{ title: item.title, text: item.description }}
                                             />
                                         </div>
-                                    )}
-                                </div>
-                            ))}
+                                    </div>
+                                );
+                            })}
                         </div>
 
                         {data.monitoring.ratingScales && data.monitoring.ratingScales.length > 0 && (
-                            <div>
-                                <h4 className="text-sm font-black uppercase tracking-wider text-[#5C6B61] mb-3 flex items-center gap-2">
-                                    <Activity className="w-4 h-4 text-[#5D7262]" />
-                                    Psykometriske Scoringsskalaer &amp; Målværdier
+                            <div className="space-y-2">
+                                <h4 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                                    Psykometriske Skalaer &amp; Målværdier
                                 </h4>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                                    {data.monitoring.ratingScales.map((scale, sIdx) => (
-                                        <div key={sIdx} className="p-4 rounded-xl bg-white border border-[#E8E4D9] shadow-2xs flex flex-col justify-between gap-2.5">
-                                            <div>
-                                                <span className="font-mono font-bold text-sm text-[#3A4A40] block mb-1">
-                                                    {scale.name}
-                                                </span>
-                                                <span className="text-xs text-[#5C6B61] block mb-2">
-                                                    {scale.indication}
-                                                </span>
-                                                <span className="inline-block text-[11px] font-bold text-[#2C3F34] bg-[#F2F6F3] px-2 py-0.5 rounded border border-[#C8D6CB]">
-                                                    Mål: {scale.target}
-                                                </span>
-                                            </div>
-                                            {(scale.sourceRef || scale.supplementarySource) && (
-                                                <SourcePill
-                                                    sourceRef={scale.sourceRef}
-                                                    supplementarySource={scale.supplementarySource}
-                                                    pdfs={data.pdfs}
-                                                    onOpenSource={onOpenSource}
-                                                />
-                                            )}
-                                        </div>
-                                    ))}
+                                <div className="overflow-x-auto bg-white border border-slate-200 rounded-lg">
+                                    <table className="w-full text-left text-xs border-collapse tabular-nums min-w-[460px]">
+                                        <thead>
+                                            <tr className="bg-slate-50 border-b border-slate-300 text-slate-700">
+                                                <th className="py-2 px-3 font-semibold">Skala</th>
+                                                <th className="py-2 px-3 font-semibold">Anvendelse</th>
+                                                <th className="py-2 px-3 font-semibold">Målværdi / Grænse</th>
+                                                <th className="py-2 px-3 font-semibold text-right">Kilde</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-slate-200 text-slate-900">
+                                            {data.monitoring.ratingScales.map((scale, sIdx) => (
+                                                <tr
+                                                    key={sIdx}
+                                                    onClick={(e) => scale.sourceRef && handleRowSync(e, scale.sourceRef, { name: scale.name, text: `${scale.indication || ''} ${scale.target || ''}` })}
+                                                    className={scale.sourceRef ? 'cursor-pointer hover:bg-slate-50' : ''}
+                                                >
+                                                    <td className="py-2 px-3 font-mono font-bold text-slate-950">{scale.name}</td>
+                                                    <td className="py-2 px-3 text-slate-700">{scale.indication}</td>
+                                                    <td className="py-2 px-3 font-semibold">{scale.target}</td>
+                                                    <td className="py-2 px-3 text-right">
+                                                        <SourcePill
+                                                            sourceRef={scale.sourceRef}
+                                                            supplementarySource={scale.supplementarySource}
+                                                            pdfs={data.pdfs}
+                                                            onOpenSource={onOpenSource}
+                                                            activeSource={activeSource}
+                                                            highlightContext={{ name: scale.name, text: `${scale.indication || ''} ${scale.target || ''}` }}
+                                                        />
+                                                    </td>
+                                                </tr>
+                                            ))}
+                                        </tbody>
+                                    </table>
                                 </div>
                             </div>
                         )}
@@ -498,58 +554,53 @@ export function ClinicalGuidelineView({ guidelineKey, onNavigate, onOpenSource }
 
                 {/* Tab 4: Særlige Forholdsregler */}
                 {activeTab === 'saerlige' && data.specialGroups && (
-                    <div className="p-5 sm:p-7 bg-[#FAF9F6]/60 space-y-5 animate-in fade-in duration-200">
-                        <div>
-                            <h3 className="text-xl font-bold text-[#3A4A40] mb-1">
-                                Særlige Grupper &amp; Kliniske Forholdsregler
-                            </h3>
-                            <p className="text-xs sm:text-sm text-[#5C6B61]">
-                                Særlige retningslinjer for gravide, børn/unge, ældre, rusmiddelmisbrug og somatiske risikosituationer.
-                            </p>
-                        </div>
+                    <div className="p-4 sm:p-5 bg-slate-50/40 space-y-3">
+                        {data.specialGroups.map((grp, gIdx) => {
+                            const borderClass =
+                                grp.severity === 'critical'
+                                    ? 'border-l-4 border-l-rose-700'
+                                    : grp.severity === 'warning'
+                                    ? 'border-l-4 border-l-amber-600'
+                                    : 'border-l-4 border-l-slate-600';
+                            const isActive = isSourceRefActive(grp.sourceRef, activeSource, data.pdfs);
 
-                        <div className="space-y-4">
-                            {data.specialGroups.map((grp, gIdx) => {
-                                const isWarning = grp.severity === 'warning' || grp.severity === 'critical';
-                                return (
-                                    <div
-                                        key={gIdx}
-                                        className={`p-5 rounded-2xl border shadow-2xs ${
-                                            grp.severity === 'critical'
-                                                ? 'bg-rose-50/70 border-rose-200'
-                                                : isWarning
-                                                ? 'bg-amber-50/60 border-amber-200'
-                                                : 'bg-white border-[#E8E4D9]'
-                                        }`}
-                                    >
-                                        <div className="flex flex-wrap items-start justify-between gap-2 mb-2">
-                                            <h4 className="font-bold text-base text-[#3A4A40] flex items-center gap-2">
-                                                {grp.severity === 'critical' ? (
-                                                    <ShieldAlert className="w-4 h-4 text-rose-600 shrink-0" />
-                                                ) : isWarning ? (
-                                                    <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
-                                                ) : (
-                                                    <Info className="w-4 h-4 text-[#5D7262] shrink-0" />
-                                                )}
-                                                {grp.title}
-                                            </h4>
-                                            <div className="flex flex-wrap items-center gap-1.5">
-                                                <EvidenceBadge evidence={grp.evidence} />
-                                                <SourcePill
-                                                    sourceRef={grp.sourceRef}
-                                                    supplementarySource={grp.supplementarySource}
-                                                    pdfs={data.pdfs}
-                                                    onOpenSource={onOpenSource}
-                                                />
-                                            </div>
+                            return (
+                                <div
+                                    key={gIdx}
+                                    onClick={(e) => grp.sourceRef && handleRowSync(e, grp.sourceRef, { title: grp.title, text: grp.content })}
+                                    className={`p-4 rounded-lg bg-white border ${borderClass} ${
+                                        grp.sourceRef ? 'cursor-pointer' : ''
+                                    } ${isActive ? 'border-slate-900 ring-1 ring-slate-900/15 bg-slate-50/60' : 'border-slate-200 hover:border-slate-300'}`}
+                                >
+                                    <div className="flex flex-wrap items-start justify-between gap-2 mb-1.5">
+                                        <h4 className="font-bold text-sm text-slate-950 flex items-center gap-2">
+                                            {grp.severity === 'critical' ? (
+                                                <ShieldAlert className="w-4 h-4 text-rose-700 shrink-0" />
+                                            ) : grp.severity === 'warning' ? (
+                                                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                                            ) : (
+                                                <Info className="w-4 h-4 text-slate-600 shrink-0" />
+                                            )}
+                                            {grp.title}
+                                        </h4>
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <EvidenceBadge evidence={grp.evidence} />
+                                            <SourcePill
+                                                sourceRef={grp.sourceRef}
+                                                supplementarySource={grp.supplementarySource}
+                                                pdfs={data.pdfs}
+                                                onOpenSource={onOpenSource}
+                                                activeSource={activeSource}
+                                                highlightContext={{ title: grp.title, text: grp.content }}
+                                            />
                                         </div>
-                                        <p className="text-xs sm:text-sm text-[#3A4A40] leading-relaxed">
-                                            {renderWithDrugLinks(grp.content, onNavigate)}
-                                        </p>
                                     </div>
-                                );
-                            })}
-                        </div>
+                                    <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                                        {renderWithDrugLinks(grp.content, onNavigate)}
+                                    </p>
+                                </div>
+                            );
+                        })}
                     </div>
                 )}
             </div>

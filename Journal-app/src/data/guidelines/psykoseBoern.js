@@ -114,7 +114,7 @@ export const PSYKOSE_BOERN_DATA = {
     medications: [
         {
             category: '1. & 2. Valg (13–17 år) · Eksakte RADS-doseringer (s. 2 & 4)',
-            sourceRef: { pdfId: 'rads_bu', page: 2, label: 'RADS B&U · Doser, s. 2 & 4' },
+            sourceRef: { pdfId: 'rads_bu', page: 2, label: 'RADS B&U · Doser, s. 2 & 4', highlight: ['Dosisinterval i vedligeholdelses'] },
             drugs: [
                 {
                     name: 'Aripiprazol',
@@ -202,7 +202,7 @@ export const PSYKOSE_BOERN_DATA = {
                 title: 'Antropometri & Vækstkurve',
                 frequency: 'Baseline, ugentligt/månedligt første 3 mdr., derefter hver 3. måned',
                 description: 'Højde, vægt (aldersjusterede percentiler) og taljeomfang. Hurtig vægtstigning i de første uger forudsiger svær overvægt.',
-                sourceRef: { pdfId: 'rads_bu', page: 5, label: 'RADS B&U · s. 5–6' }
+                sourceRef: { pdfId: 'rads_bu', page: 5, label: 'RADS B&U · s. 5–6', highlight: ['Monitorering af eventuelle bivirkninger', 'paraklinisk monitorering'] }
             },
             {
                 title: 'Obligatorisk Baseline EKG (< 18 år)',
@@ -239,7 +239,7 @@ export const PSYKOSE_BOERN_DATA = {
             title: 'Debuterende Psykose vs. Stofudløst Psykose',
             severity: 'info',
             content: 'Screening for cannabis, amfetamin, kokain og NPS er obligatorisk ved debut hos unge. Ved tvivl anbefales stoffri observation og støttende miljøterapi før fast antipsykotikum indledes.',
-            sourceRef: { pdfId: 'rads_bu', page: 3, label: 'RADS B&U · s. 3' }
+            sourceRef: { pdfId: 'rads_bu', page: 3, label: 'RADS B&U · s. 3', highlight: ['Lægemiddelrekommandation 13-17 år'] }
         }
     ]
 };
