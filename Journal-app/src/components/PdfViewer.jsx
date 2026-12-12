@@ -10,7 +10,7 @@ try {
     console.warn("Could not set pdf workerSrc:", e);
 }
 
-export default function PdfViewer({ url, title, downloadName, extraActions, initialPage = 1 }) {
+export default function PdfViewer({ url, title, downloadName, extraActions, initialPage = 1, compact = false }) {
     // Check if the browser natively supports inline PDF rendering (e.g. desktop Chrome, Edge, Safari, Firefox)
     const hasNativePdf = typeof navigator !== 'undefined' && Boolean(navigator.pdfViewerEnabled);
 
@@ -247,8 +247,9 @@ export default function PdfViewer({ url, title, downloadName, extraActions, init
     // Scroll to initialPage in canvas mode
     useEffect(() => {
         if (useNative || loading || numPages === 0) return;
-        if (initialPage > 1 && initialPage <= numPages) {
-            const targetEl = pageWrapperRefs.current[initialPage];
+        const targetPage = Number(initialPage) || 1;
+        if (targetPage >= 1 && targetPage <= numPages) {
+            const targetEl = pageWrapperRefs.current[targetPage];
             if (targetEl) {
                 targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
             }
@@ -267,13 +268,15 @@ export default function PdfViewer({ url, title, downloadName, extraActions, init
         setScale(fitWidthScale);
     };
 
+    const pageHref = initialPage && initialPage > 1 ? `${safeUrl}#page=${initialPage}` : safeUrl;
+
     // -------------------------------------------------------------
     // 1. Native Desktop PDF Viewer (Pure iframe, standard Chrome/Edge reader)
     // -------------------------------------------------------------
     if (useNative) {
-        const iframeSrc = initialPage && initialPage > 1 ? `${safeUrl}#page=${initialPage}` : safeUrl;
+        const iframeSrc = pageHref;
         return (
-            <div className="flex flex-col h-full w-full bg-white rounded-2xl border border-[#E8E4D9] overflow-hidden shadow-sm">
+            <div className={`flex flex-col h-full w-full bg-white border border-[#E8E4D9] overflow-hidden shadow-sm ${compact ? 'rounded-xl' : 'rounded-2xl'}`}>
                 {/* Header & Controls Toolbar */}
                 <div className="bg-white/95 backdrop-blur-sm border-b border-[#E8E4D9] px-4 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2 sm:gap-3 shrink-0 z-10">
                     <div className="flex items-center gap-2 min-w-0">
@@ -288,7 +291,7 @@ export default function PdfViewer({ url, title, downloadName, extraActions, init
 
                         {/* Open in new tab */}
                         <a
-                            href={safeUrl}
+                            href={pageHref}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="px-2.5 sm:px-3 py-1.5 bg-white border border-[#E8E4D9] text-[#3A4A40] hover:bg-[#F2F6F3] rounded-xl transition-colors shadow-2xs font-medium text-xs flex items-center gap-1.5 cursor-pointer"
@@ -312,11 +315,11 @@ export default function PdfViewer({ url, title, downloadName, extraActions, init
                 </div>
 
                 {/* Direct Native PDF Frame - User can mark text directly in document */}
-                <div className="flex-1 w-full h-full min-h-[600px] bg-white">
+                <div className={`flex-1 w-full h-full bg-white ${compact ? 'min-h-0' : 'min-h-[600px]'}`}>
                     <iframe
                         key={iframeSrc}
                         src={iframeSrc}
-                        className="w-full h-full border-0 min-h-[600px]"
+                        className={`w-full h-full border-0 ${compact ? 'min-h-0' : 'min-h-[600px]'}`}
                         title={title || "PDF Document"}
                     />
                 </div>
@@ -328,7 +331,7 @@ export default function PdfViewer({ url, title, downloadName, extraActions, init
     // 2. Mobile/Responsive Canvas Viewer (with exact text layer overlay)
     // -------------------------------------------------------------
     return (
-        <div ref={containerRef} className="flex flex-col h-full w-full bg-[#F4F2EB] rounded-2xl border border-[#E8E4D9] overflow-hidden shadow-sm">
+        <div ref={containerRef} className={`flex flex-col h-full w-full bg-[#F4F2EB] border border-[#E8E4D9] overflow-hidden shadow-sm ${compact ? 'rounded-xl' : 'rounded-2xl'}`}>
             {/* Scoped CSS to ensure textLayer is 100% transparent and overlaid directly on canvas */}
             <style>{`
                 .pdf-page-wrapper {
@@ -430,7 +433,7 @@ export default function PdfViewer({ url, title, downloadName, extraActions, init
 
                     {/* Open in new tab */}
                     <a
-                        href={safeUrl}
+                        href={pageHref}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="px-2.5 sm:px-3 py-1.5 bg-white border border-[#E8E4D9] text-[#3A4A40] hover:bg-[#F2F6F3] rounded-xl transition-colors shadow-2xs font-medium text-xs flex items-center gap-1.5 cursor-pointer"
