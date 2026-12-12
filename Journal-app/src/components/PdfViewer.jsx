@@ -642,8 +642,8 @@ export default function PdfViewer({
                 }
                 .pdf-highlight-box {
                     position: absolute;
-                    background-color: rgba(252, 211, 77, 0.46);
-                    border-bottom: 2px solid rgba(217, 119, 6, 0.85);
+                    background-color: rgba(253, 224, 71, 0.45);
+                    box-shadow: inset 0 -1.5px 0 rgba(217, 119, 6, 0.55);
                     border-radius: 3px;
                     mix-blend-mode: multiply;
                     pointer-events: none;
@@ -894,7 +894,7 @@ export default function PdfViewer({
                                     key={pageNum}
                                     data-page-num={pageNum}
                                     ref={el => (pageWrapperRefs.current[pageNum] = el)}
-                                    className="pdf-page-wrapper mb-5 shadow-md rounded-xl overflow-hidden bg-white border border-[#E8E4D9] shrink-0 min-h-[250px] select-text"
+                                    className="pdf-page-wrapper mb-5 shadow-md rounded-xl overflow-hidden bg-white ring-1 ring-[#E8E4D9] shrink-0 min-h-[250px] select-text"
                                     style={{
                                         width: dimensions?.width ? `${dimensions.width}px` : undefined,
                                         height: dimensions?.height ? `${dimensions.height}px` : undefined,
@@ -918,7 +918,11 @@ export default function PdfViewer({
                                     {pageHighlight && (
                                         <div
                                             key={`${pageNum}-${pulseKey}`}
-                                            className="pdf-highlight-layer absolute inset-0 pointer-events-none z-4"
+                                            className="pdf-highlight-layer absolute top-0 left-0 pointer-events-none z-4"
+                                            style={{
+                                                width: dimensions?.width ? `${dimensions.width}px` : '100%',
+                                                height: dimensions?.height ? `${dimensions.height}px` : '100%',
+                                            }}
                                         >
                                             {pageHighlight.region && (
                                                 <div

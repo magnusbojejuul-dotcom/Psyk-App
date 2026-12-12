@@ -38,6 +38,7 @@ function createInitialSourceForGuideline(guidelineId) {
         pdfId: primary.id || '',
         url: primary.url || '',
         title: primary.title || 'Originalkilde',
+        shortTitle: primary.shortTitle || primary.title || 'Originalkilde',
         page: 1,
         sectionLabel: `${primary.shortTitle || primary.title} · Forside`,
         highlightQueries: [],
@@ -90,6 +91,7 @@ function TreatmentGuidelinesApp({ onNavigate }) {
             pdfId: pdfId || resolvedPdf?.id || '',
             url: url || resolvedPdf?.url || '',
             title: title || resolvedPdf?.title || 'Originalkilde',
+            shortTitle: resolvedPdf?.shortTitle || title || resolvedPdf?.title || 'Originalkilde',
             page: Number(page) > 0 ? Number(page) : 1,
             sectionLabel: sectionLabel || `${resolvedPdf?.shortTitle || resolvedPdf?.title || 'Dokument'} · Side ${page}`,
             highlightQueries: resolvedQueries,
@@ -110,12 +112,15 @@ function TreatmentGuidelinesApp({ onNavigate }) {
             pdfId: pdfObj.id || '',
             url: pdfObj.url,
             title: pdfObj.title,
+            shortTitle: pdfObj.shortTitle || pdfObj.title || 'Originalkilde',
             page: 1,
             sectionLabel: `${pdfObj.shortTitle || pdfObj.title} · Forside`,
             highlightQueries: [],
             jumpNonce: (prev?.jumpNonce || 0) + 1
         }));
     };
+
+    const activeSourceName = activeSource?.shortTitle || activeSource?.title || 'Originalkilde';
 
     return (
         <div className="flex flex-col h-screen bg-[#F8FAFC] font-sans text-slate-900 selection:bg-slate-200 selection:text-slate-950">
@@ -161,8 +166,8 @@ function TreatmentGuidelinesApp({ onNavigate }) {
                     </div>
                 </div>
 
-                {/* Right Controls: Split-View Toggle (Desktop) + Mobile PDF Button */}
-                <div className="flex items-center gap-2 shrink-0">
+                {/* Right Controls: Split-View Toggle (Desktop) + Mobile Source Button */}
+                <div className="flex items-center gap-2 shrink-0 min-w-0">
                     {activeSource?.url && (
                         <button
                             type="button"
@@ -172,10 +177,12 @@ function TreatmentGuidelinesApp({ onNavigate }) {
                                     ? 'bg-slate-900 text-white border-slate-900'
                                     : 'bg-white text-slate-900 border-slate-300 hover:bg-slate-100'
                             }`}
-                            title={splitPdfVisible ? 'Skjul original-PDF panel' : 'Vis permanent Split-View med original-PDF'}
+                            title={`${splitPdfVisible ? 'Skjul' : 'Vis'} ${activeSource.title} (side ${activeSource.page})`}
                         >
-                            <Layout className="w-3.5 h-3.5" />
-                            <span>{splitPdfVisible ? `Split-View · Side ${activeSource.page}` : 'Vis Split-View PDF'}</span>
+                            <Layout className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate max-w-[240px] xl:max-w-[320px]">
+                                {splitPdfVisible ? `${activeSourceName} · s. ${activeSource.page}` : `Vis ${activeSourceName}`}
+                            </span>
                         </button>
                     )}
 
@@ -183,10 +190,13 @@ function TreatmentGuidelinesApp({ onNavigate }) {
                         <button
                             type="button"
                             onClick={() => setMobileDrawerOpen(true)}
-                            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                            className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-slate-900 text-white text-xs font-bold cursor-pointer min-w-0 max-w-[55vw] sm:max-w-none"
+                            title={`Åbn ${activeSource.title}, side ${activeSource.page}`}
                         >
-                            <BookOpen className="w-3.5 h-3.5" />
-                            <span>PDF · s. {activeSource.page}</span>
+                            <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate max-w-[165px] sm:max-w-[260px]">
+                                {activeSourceName} · s. {activeSource.page}
+                            </span>
                         </button>
                     )}
                 </div>

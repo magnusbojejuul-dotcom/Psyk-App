@@ -237,15 +237,17 @@ function computeItemBoxes(textItems, baseViewport, utilTransform) {
             8
         );
         const rawWidth = Math.max((item.width || 0) * (baseViewport.scale || 1), fontHeight * 0.4);
+        const padX = Math.min(2.2, Math.max(1.0, fontHeight * 0.16));
         const leftPx = tx[4];
         const baselineY = tx[5];
-        const topPx = baselineY - fontHeight * 0.88;
-        const heightPx = fontHeight * 1.18;
+        const topPx = baselineY - fontHeight * 0.96 - 1.0;
+        const bottomPx = baselineY + fontHeight * 0.30 + 1.0;
+        const heightPx = bottomPx - topPx;
 
-        const leftPct = Math.max(0, Math.min(99, (leftPx / vpW) * 100));
+        const leftPct = Math.max(0, Math.min(99, ((leftPx - padX) / vpW) * 100));
         const topPct = Math.max(0, Math.min(99, (topPx / vpH) * 100));
-        const widthPct = Math.max(0.4, Math.min(100 - leftPct, (rawWidth / vpW) * 100));
-        const heightPct = Math.max(0.7, Math.min(100 - topPct, (heightPx / vpH) * 100));
+        const widthPct = Math.max(0.5, Math.min(100 - leftPct, ((rawWidth + padX * 2) / vpW) * 100));
+        const heightPct = Math.max(0.9, Math.min(100 - topPct, (heightPx / vpH) * 100));
 
         boxes[i] = { leftPct, topPct, widthPct, heightPct };
     }
@@ -332,18 +334,26 @@ function isRunningHeaderOrFooter(boxes) {
 function mergeAdjacentLineBoxes(boxes) {
     if (!boxes || boxes.length === 0) return [];
     const sorted = [...boxes].sort((a, b) => {
-        if (Math.abs(a.topPct - b.topPct) > 0.75) return a.topPct - b.topPct;
+        if (Math.abs(a.topPct - b.topPct) > 0.35) return a.topPct - b.topPct;
         return a.leftPct - b.leftPct;
     });
 
     const merged = [];
     for (const cur of sorted) {
-        const prev = merged[merged.length - 1];
-        if (
-            prev &&
-            Math.abs(prev.topPct - cur.topPct) <= 0.85 &&
-            cur.leftPct <= prev.leftPct + prev.widthPct + 1.8
-        ) {
+        const matchIdx = merged.findIndex((prev) => {
+            const sameBaseline =
+                Math.abs(prev.topPct - cur.topPct) <=
+                Math.max(0.25, Math.min(prev.heightPct, cur.heightPct) * 0.35);
+            if (!sameBaseline) return false;
+            const gapX = Math.max(
+                cur.leftPct - (prev.leftPct + prev.widthPct),
+                prev.leftPct - (cur.leftPct + cur.widthPct)
+            );
+            return gapX <= 1.0;
+        });
+
+        if (matchIdx !== -1) {
+            const prev = merged[matchIdx];
             const nextLeft = Math.min(prev.leftPct, cur.leftPct);
             const nextRight = Math.max(prev.leftPct + prev.widthPct, cur.leftPct + cur.widthPct);
             const nextTop = Math.min(prev.topPct, cur.topPct);
@@ -378,10 +388,10 @@ function computeRegion(boxes) {
         }
     }
 
-    const left = Math.max(1.5, Math.min(...scoped.map(b => b.leftPct)) - 1.2);
-    const top = Math.max(1, Math.min(...scoped.map(b => b.topPct)) - 0.9);
-    const right = Math.min(98.5, Math.max(...scoped.map(b => b.leftPct + b.widthPct)) + 1.2);
-    const rawBottom = Math.max(...scoped.map(b => b.topPct + b.heightPct)) + 0.9;
+    const left = Math.max(1.5, Math.min(...scoped.map(b => b.leftPct)) - 0.9);
+    const top = Math.max(1, Math.min(...scoped.map(b => b.topPct)) - 0.45);
+    const right = Math.min(98.5, Math.max(...scoped.map(b => b.leftPct + b.widthPct)) + 0.9);
+    const rawBottom = Math.max(...scoped.map(b => b.topPct + b.heightPct)) + 0.45;
     const bottom = Math.min(99, Math.min(rawBottom, top + 30));
 
     return {
